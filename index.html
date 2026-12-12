@@ -273,7 +273,7 @@
             <!-- 1. ÖZET SEKMESİ -->
             <section id="tab-dashboard" class="space-y-5">
                 <div class="bg-ios-card dark:bg-ios-darkCard rounded-2xl p-4 shadow-sm flex items-center justify-between">
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-3 cursor-pointer" onclick="openQuotaModal()">
                         <div class="w-11 h-11 rounded-full bg-gradient-to-tr from-ios-blue to-ios-teal text-white flex items-center justify-center font-bold text-base shadow-inner" id="current-user-avatar">
                             HT
                         </div>
@@ -284,7 +284,7 @@
                     </div>
                     <button onclick="openQuotaModal()" class="ios-active text-xs font-semibold text-ios-blue bg-blue-50 dark:bg-blue-500/15 px-3 py-2 rounded-xl flex items-center gap-1.5">
                         <i class="ph-bold ph-sliders-horizontal"></i>
-                        <span>Hak: <span id="badge-annual-quota">20</span>g</span>
+                        <span>Hak: <span id="badge-annual-quota">20</span>g</span><i class="ph-bold ph-lock-simple text-[11px] opacity-70"></i>
                     </button>
                 </div>
 
@@ -436,7 +436,6 @@
                             <label class="text-sm font-medium text-slate-700 dark:text-slate-200 shrink-0">Kişi Adı</label>
                             <div class="flex flex-col items-end gap-1.5 w-full">
                                 <select id="form-person" onchange="onPersonSelectChange()" class="bg-transparent text-sm font-semibold text-ios-blue text-right focus:outline-none max-w-full"></select>
-                                <input type="text" id="form-person-new" placeholder="Yeni kişi adı girin..." class="hidden w-full bg-slate-100 dark:bg-neutral-800 px-2 py-1 rounded-lg text-sm font-semibold text-ios-blue text-right focus:outline-none">
                             </div>
                         </div>
 
@@ -533,24 +532,24 @@
                 <div class="w-10 h-1.5 rounded-full bg-slate-300 dark:bg-neutral-700 mx-auto"></div>
                 <div class="flex justify-between items-center">
                     <button onclick="closeQuotaModal()" class="text-ios-blue text-sm">Kapat</button>
-                    <h3 class="font-bold text-base">İzin Hakkı & Profil</h3>
-                    <button onclick="saveQuotaSettings()" class="text-ios-blue text-sm font-bold">Tamam</button>
+                    <h3 class="font-bold text-base">Kullanıcı & İzin Hakkı</h3>
+                    <button onclick="saveQuotaSettings()" class="text-ios-blue text-sm font-bold">Seç</button>
                 </div>
 
                 <div class="bg-ios-card dark:bg-ios-darkCardElevated rounded-2xl divide-y divide-slate-100 dark:divide-neutral-700 overflow-hidden">
                     <div class="p-3.5 flex items-center justify-between gap-3">
                         <span class="text-sm font-medium shrink-0">Kullanıcı Adı</span>
-                        <input type="text" id="profile-name-input" class="w-full bg-transparent text-sm font-semibold text-ios-blue text-right focus:outline-none">
+                        <select id="profile-name-input" onchange="onProfileSelectChange()" class="w-full bg-transparent text-sm font-semibold text-ios-blue text-right focus:outline-none"></select>
                     </div>
                     <div class="p-3.5 flex items-center justify-between">
                         <div>
                             <span class="text-sm font-medium block">Yıllık İzin Hakkı</span>
-                            <span class="text-[11px] text-ios-gray">Toplam yıllık gün kotası</span>
+                            <span class="text-[11px] text-ios-gray">E-Tablodaki kayıttan alınır, değiştirilemez</span>
                         </div>
-                        <div class="flex items-center gap-2.5">
-                            <button type="button" onclick="adjustQuotaInput(-1)" class="ios-active w-8 h-8 rounded-xl bg-slate-100 dark:bg-neutral-800 font-bold text-ios-blue">-</button>
-                            <span id="modal-quota-val" class="w-7 text-center font-bold text-base">20</span>
-                            <button type="button" onclick="adjustQuotaInput(1)" class="ios-active w-8 h-8 rounded-xl bg-slate-100 dark:bg-neutral-800 font-bold text-ios-blue">+</button>
+                        <div class="flex items-center gap-1.5 text-ios-gray">
+                            <i class="ph-bold ph-lock-simple text-sm"></i>
+                            <span id="modal-quota-val" class="text-center font-bold text-base text-slate-700 dark:text-slate-200">20</span>
+                            <span class="text-xs font-semibold">gün</span>
                         </div>
                     </div>
                 </div>
@@ -627,7 +626,19 @@
                                     <span>Kodu Kopyala</span>
                                 </button>
                             </div>
-                            <textarea id="apps-script-code" readonly rows="8" class="w-full bg-slate-900 text-emerald-400 font-mono text-[10px] p-3 rounded-xl focus:outline-none leading-relaxed">function getSheet() {
+                            <textarea id="apps-script-code" readonly rows="8" class="w-full bg-slate-900 text-emerald-400 font-mono text-[10px] p-3 rounded-xl focus:outline-none leading-relaxed">function getPeopleSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("Personel");
+  if (!sheet) {
+    sheet = ss.insertSheet("Personel");
+    sheet.appendRow(["Kişi Adı", "Yıllık İzin Hakkı", "Bölüm"]);
+    sheet.getRange("A1:C1").setFontWeight("bold").setBackground("#E8F0FE");
+    sheet.appendRow(["Hüseyin Tatlı", 20, "TEKNİK SERVİS"]);
+  }
+  return sheet;
+}
+
+function getSheet() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName("İzinler");
   if (!sheet) {
@@ -660,7 +671,17 @@ function doGet(e) {
       note: String(rows[i][12] || "")
     });
   }
-  return ContentService.createTextOutput(JSON.stringify({ status: "ok", leaves: data }))
+  const prow = getPeopleSheet().getDataRange().getValues();
+  const people = [];
+  for (let i = 1; i < prow.length; i++) {
+    if (!prow[i][0]) continue;
+    people.push({
+      name: String(prow[i][0]).trim(),
+      quota: Number(prow[i][1]) || 0,
+      department: String(prow[i][2] || "")
+    });
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: "ok", leaves: data, people: people }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -677,18 +698,11 @@ function doPost(e) {
       l.endDate, l.endTime || "18:00", l.days, l.destination || "", l.formNo || "",
       l.excludeWeekends ? "Evet" : "Hayır", l.note || ""
     ]);
-  } else if (action === "delete" && body.id) {
-    const rows = sheet.getDataRange().getValues();
-    for (let i = rows.length - 1; i >= 1; i--) {
-      if (String(rows[i][0]) === String(body.id)) {
-        sheet.deleteRow(i + 1);
-        break;
-      }
-    }
   } else if (action === "syncAll" && Array.isArray(body.leaves)) {
-    const lastRow = sheet.getLastRow();
-    if (lastRow > 1) sheet.deleteRows(2, lastRow - 1);
+    const existing = {};
+    sheet.getDataRange().getValues().forEach(function(r) { existing[String(r[0])] = true; });
     body.leaves.forEach(function(l) {
+      if (existing[String(l.id)]) return;
       sheet.appendRow([
         l.id, l.person, l.department || "", l.type, l.startDate, l.startTime || "08:30",
         l.endDate, l.endTime || "18:00", l.days, l.destination || "", l.formNo || "",
@@ -799,7 +813,12 @@ function setTextFormat(sheet) {
 
         const DEFAULT_DATA = {
             currentUser: 'Hüseyin Tatlı',
-            annualQuota: 20,
+            people: [
+                { name: 'Hüseyin Tatlı', quota: 20, department: 'TEKNİK SERVİS' },
+                { name: 'Ahmet Yılmaz', quota: 20, department: 'TEKNİK SERVİS' },
+                { name: 'Elif Demir', quota: 20, department: 'İNSAN KAYNAKLARI' },
+                { name: 'Murat Kaya', quota: 20, department: 'TEKNİK SERVİS' }
+            ],
             darkMode: false,
             leaves: [
                 {
@@ -841,7 +860,6 @@ function setTextFormat(sheet) {
         let currentTypeFilter = 'Tümü';
         let calendarViewDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
         let selectedCalendarDateStr = todayStr();
-        let tempModalQuota = appState.annualQuota;
         let currentPdfLeaveId = null;
 
         function loadState() {
@@ -975,6 +993,13 @@ function setTextFormat(sheet) {
                 const result = await response.json();
                 if (result && result.status === 'ok' && Array.isArray(result.leaves)) {
                     appState.leaves = result.leaves.map(normalizeLeaveDates);
+                    if (Array.isArray(result.people) && result.people.length) {
+                        appState.people = result.people.map(p => ({
+                            name: String(p.name || '').trim(),
+                            quota: Number(p.quota) || 0,
+                            department: String(p.department || '')
+                        })).filter(p => p.name);
+                    }
                     saveState();
                     renderAll();
                     if (showNotification) {
@@ -1138,14 +1163,42 @@ function setTextFormat(sheet) {
             document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        // ==================== PERSONEL (kullanıcı & kişi adı için ortak liste) ====================
+        function getPeople() {
+            let list = Array.isArray(appState.people) ? appState.people.slice() : [];
+            if (!list.length) list = JSON.parse(JSON.stringify(DEFAULT_DATA.people));
+            return list.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+        }
+        function findPerson(name) {
+            const k = (name || '').trim().toLocaleLowerCase('tr');
+            return getPeople().find(p => p.name.trim().toLocaleLowerCase('tr') === k) || null;
+        }
+        function getQuotaFor(name) {
+            const p = findPerson(name);
+            return p ? p.quota : 0;
+        }
+        function ensureCurrentUser() {
+            if (!findPerson(appState.currentUser)) {
+                const first = getPeople()[0];
+                if (first) appState.currentUser = first.name;
+            }
+        }
+        function fillPersonSelect(sel, selected) {
+            const people = getPeople();
+            sel.innerHTML = people.map(p => '<option value="' + escapeHtml(p.name).replace(/"/g, '&quot;') + '">' + escapeHtml(p.name) + '</option>').join('');
+            const match = findPerson(selected);
+            sel.value = match ? match.name : (people[0] ? people[0].name : '');
+        }
+
         // ==================== 1. ÖZET RENDER ====================
         function renderDashboard() {
+            ensureCurrentUser();
             const myLeaves = appState.leaves.filter(l => l.person.toLowerCase() === appState.currentUser.toLowerCase());
             const usedAnnual = myLeaves
                 .filter(l => l.type === 'Yıllık İzin')
                 .reduce((sum, l) => sum + Number(l.days), 0);
 
-            const quota = appState.annualQuota;
+            const quota = getQuotaFor(appState.currentUser);
             const remaining = Math.max(0, quota - usedAnnual);
             const percent = quota > 0 ? Math.min(100, Math.round((usedAnnual / quota) * 100)) : 0;
 
@@ -1254,9 +1307,6 @@ function setTextFormat(sheet) {
                             '<span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-slate-200">' +
                                 leave.days + ' Gün' +
                             '</span>' +
-                            '<button onclick="deleteLeave(\'' + leave.id + '\')" class="ios-active w-8 h-8 rounded-full bg-red-500/10 text-ios-red flex items-center justify-center" title="Kaydı Sil">' +
-                                '<i class="ph ph-trash text-base"></i>' +
-                            '</button>' +
                         '</div>' +
                     '</div>' +
 
@@ -1275,14 +1325,6 @@ function setTextFormat(sheet) {
                     (leave.note ? '<p class="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-neutral-800/60 px-3 py-2 rounded-xl">' + escapeHtml(leave.note) + '</p>' : '') +
                 '</div>';
             }).join('');
-        }
-
-        function deleteLeave(id) {
-            appState.leaves = appState.leaves.filter(l => l.id !== id);
-            saveState();
-            renderAll();
-            showToast('İzin kaydı silindi', 'ph-trash', 'text-ios-red');
-            postToGoogleSheets({ action: 'delete', id: id });
         }
 
         // ==================== CRY-P3-FR.008 FORM OLUŞTURMA & PDF ÇIKTISI ====================
@@ -1665,33 +1707,17 @@ function setTextFormat(sheet) {
 
         // ==================== YENİ İZİN EKLEME & GÜN HESAPLAMA ====================
         function populatePersonSelect(selected) {
-            const sel = document.getElementById('form-person');
-            const names = ['Hüseyin Tatlı', 'Ahmet Yılmaz', 'Elif Demir', 'Murat Kaya', appState.currentUser];
-            appState.leaves.forEach(l => { if (l.person) names.push(l.person); });
-            const seen = new Set();
-            const unique = names.filter(n => {
-                const k = (n || '').trim().toLocaleLowerCase('tr');
-                if (!k || seen.has(k)) return false;
-                seen.add(k);
-                return true;
-            }).sort((a, b) => a.localeCompare(b, 'tr'));
-            sel.innerHTML = unique.map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>').join('') +
-                '<option value="__new__">+ Yeni kişi ekle...</option>';
-            sel.value = unique.includes(selected) ? selected : unique[0];
-            document.getElementById('form-person-new').classList.add('hidden');
-            document.getElementById('form-person-new').value = '';
+            fillPersonSelect(document.getElementById('form-person'), selected);
+            onPersonSelectChange();
         }
 
         function onPersonSelectChange() {
-            const isNew = document.getElementById('form-person').value === '__new__';
-            const input = document.getElementById('form-person-new');
-            input.classList.toggle('hidden', !isNew);
-            if (isNew) input.focus();
+            const p = findPerson(document.getElementById('form-person').value);
+            if (p && p.department) document.getElementById('form-department').value = p.department;
         }
 
         function getFormPerson() {
-            const sel = document.getElementById('form-person').value;
-            return sel === '__new__' ? document.getElementById('form-person-new').value.trim() : sel.trim();
+            return document.getElementById('form-person').value.trim();
         }
 
         function openNewLeaveModal() {
@@ -1802,9 +1828,10 @@ function setTextFormat(sheet) {
 
         // ==================== YILLIK HAK & PROFİL AYARLARI ====================
         function openQuotaModal() {
-            tempModalQuota = appState.annualQuota;
-            document.getElementById('modal-quota-val').textContent = tempModalQuota;
-            document.getElementById('profile-name-input').value = appState.currentUser;
+            ensureCurrentUser();
+            const sel = document.getElementById('profile-name-input');
+            fillPersonSelect(sel, appState.currentUser);
+            document.getElementById('modal-quota-val').textContent = getQuotaFor(sel.value);
             document.getElementById('quota-modal').classList.remove('hidden');
         }
 
@@ -1812,19 +1839,17 @@ function setTextFormat(sheet) {
             document.getElementById('quota-modal').classList.add('hidden');
         }
 
-        function adjustQuotaInput(delta) {
-            tempModalQuota = Math.max(0, Math.min(60, tempModalQuota + delta));
-            document.getElementById('modal-quota-val').textContent = tempModalQuota;
+        function onProfileSelectChange() {
+            document.getElementById('modal-quota-val').textContent = getQuotaFor(document.getElementById('profile-name-input').value);
         }
 
         function saveQuotaSettings() {
-            const newName = document.getElementById('profile-name-input').value.trim();
-            if (newName) appState.currentUser = newName;
-            appState.annualQuota = tempModalQuota;
+            const name = document.getElementById('profile-name-input').value.trim();
+            if (name) appState.currentUser = name;
             saveState();
             closeQuotaModal();
             renderAll();
-            showToast('Ayarlar güncellendi');
+            showToast('Kullanıcı seçildi');
         }
 
         // ==================== TEMA & CSV DIŞA AKTARIM ====================
