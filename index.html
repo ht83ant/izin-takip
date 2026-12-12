@@ -554,10 +554,6 @@
                         </div>
                     </div>
                 </div>
-
-                <button onclick="resetToDefaultData()" class="ios-active w-full py-3 rounded-2xl bg-red-500/10 text-ios-red font-semibold text-xs">
-                    Örnek Verilere Sıfırla
-                </button>
             </div>
         </div>
 
@@ -1829,16 +1825,6 @@ function setTextFormat(sheet) {
             closeQuotaModal();
             renderAll();
             showToast('Ayarlar güncellendi');
-        }
-
-        function resetToDefaultData() {
-            const keepDark = appState.darkMode;
-            appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
-            appState.darkMode = keepDark;
-            saveState();
-            closeQuotaModal();
-            renderAll();
-            showToast('Örnek verilere sıfırlandı');
         }
 
         // ==================== TEMA & CSV DIŞA AKTARIM ====================
