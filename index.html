@@ -434,14 +434,10 @@
                     <div class="bg-ios-card dark:bg-ios-darkCardElevated rounded-2xl divide-y divide-slate-100 dark:divide-neutral-700 overflow-hidden shadow-sm">
                         <div class="p-3.5 flex items-center justify-between gap-3">
                             <label class="text-sm font-medium text-slate-700 dark:text-slate-200 shrink-0">Kişi Adı</label>
-                            <input type="text" id="form-person" list="person-suggestions" value="Hüseyin Tatlı" placeholder="Kişi adı girin..." required
-                                class="w-full bg-transparent text-sm font-semibold text-ios-blue text-right focus:outline-none">
-                            <datalist id="person-suggestions">
-                                <option value="Hüseyin Tatlı">
-                                <option value="Ahmet Yılmaz">
-                                <option value="Elif Demir">
-                                <option value="Murat Kaya">
-                            </datalist>
+                            <div class="flex flex-col items-end gap-1.5 w-full">
+                                <select id="form-person" onchange="onPersonSelectChange()" class="bg-transparent text-sm font-semibold text-ios-blue text-right focus:outline-none max-w-full"></select>
+                                <input type="text" id="form-person-new" placeholder="Yeni kişi adı girin..." class="hidden w-full bg-slate-100 dark:bg-neutral-800 px-2 py-1 rounded-lg text-sm font-semibold text-ios-blue text-right focus:outline-none">
+                            </div>
                         </div>
 
                         <div class="p-3.5 flex items-center justify-between gap-3">
@@ -1672,8 +1668,38 @@ function setTextFormat(sheet) {
         }
 
         // ==================== YENİ İZİN EKLEME & GÜN HESAPLAMA ====================
+        function populatePersonSelect(selected) {
+            const sel = document.getElementById('form-person');
+            const names = ['Hüseyin Tatlı', 'Ahmet Yılmaz', 'Elif Demir', 'Murat Kaya', appState.currentUser];
+            appState.leaves.forEach(l => { if (l.person) names.push(l.person); });
+            const seen = new Set();
+            const unique = names.filter(n => {
+                const k = (n || '').trim().toLocaleLowerCase('tr');
+                if (!k || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            }).sort((a, b) => a.localeCompare(b, 'tr'));
+            sel.innerHTML = unique.map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>').join('') +
+                '<option value="__new__">+ Yeni kişi ekle...</option>';
+            sel.value = unique.includes(selected) ? selected : unique[0];
+            document.getElementById('form-person-new').classList.add('hidden');
+            document.getElementById('form-person-new').value = '';
+        }
+
+        function onPersonSelectChange() {
+            const isNew = document.getElementById('form-person').value === '__new__';
+            const input = document.getElementById('form-person-new');
+            input.classList.toggle('hidden', !isNew);
+            if (isNew) input.focus();
+        }
+
+        function getFormPerson() {
+            const sel = document.getElementById('form-person').value;
+            return sel === '__new__' ? document.getElementById('form-person-new').value.trim() : sel.trim();
+        }
+
         function openNewLeaveModal() {
-            document.getElementById('form-person').value = appState.currentUser;
+            populatePersonSelect(appState.currentUser);
             document.getElementById('new-leave-modal').classList.remove('hidden');
             calculateWorkingDays();
         }
@@ -1725,7 +1751,7 @@ function setTextFormat(sheet) {
         }
 
         function saveNewLeave() {
-            const person = document.getElementById('form-person').value.trim();
+            const person = getFormPerson();
             const department = document.getElementById('form-department').value.trim() || 'TEKNİK SERVİS';
             const type = document.getElementById('form-type').value;
             const startDate = document.getElementById('form-start-date').value;
