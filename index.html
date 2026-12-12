@@ -658,9 +658,9 @@ function doGet(e) {
       department: String(rows[i][2] || "TEKNİK SERVİS"),
       type: String(rows[i][3]),
       startDate: formatDateCell(rows[i][4]),
-      startTime: String(rows[i][5] || "08:30"),
+      startTime: formatTimeCell(rows[i][5], "08:30"),
       endDate: formatDateCell(rows[i][6]),
-      endTime: String(rows[i][7] || "18:00"),
+      endTime: formatTimeCell(rows[i][7], "18:00"),
       days: Number(rows[i][8]) || 1,
       destination: String(rows[i][9] || "ANTALYA"),
       formNo: String(rows[i][10] || ""),
@@ -674,6 +674,7 @@ function doGet(e) {
 
 function doPost(e) {
   const sheet = getSheet();
+  setTextFormat(sheet);
   const body = JSON.parse(e.postData.contents);
   const action = body.action;
 
@@ -713,6 +714,21 @@ function formatDateCell(val) {
     return Utilities.formatDate(val, Session.getScriptTimeZone(), "yyyy-MM-dd");
   }
   return String(val);
+}
+
+function formatTimeCell(val, fallback) {
+  if (val instanceof Date) {
+    // Sheets saati 1899 tarihli Date olarak verir; saat/dakikayı doğrudan alıyoruz
+    const h = ("0" + val.getHours()).slice(-2);
+    const m = ("0" + val.getMinutes()).slice(-2);
+    return h + ":" + m;
+  }
+  return String(val || fallback);
+}
+
+// Tarih/saat sütunlarını METİN yap: Sheets otomatik Date'e çevirmesin
+function setTextFormat(sheet) {
+  sheet.getRange("E:H").setNumberFormat("@");
 }</textarea>
                         </div>
                     </div>
@@ -841,6 +857,7 @@ function formatDateCell(val) {
                 const raw = store.get(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.leaves)) parsed.leaves = parsed.leaves.map(normalizeLeaveDates);
                     return Object.assign({}, DEFAULT_DATA, parsed);
                 }
             } catch (e) {
@@ -930,6 +947,34 @@ function formatDateCell(val) {
             }
         }
 
+        // E-Tablo'dan gelen tarih/saat değerlerini (Date metni vb.) düz biçime çevirir
+        function normalizeDateStr(v) {
+            const MONTHS_EN = { Jan:'01', Feb:'02', Mar:'03', Apr:'04', May:'05', Jun:'06', Jul:'07', Aug:'08', Sep:'09', Oct:'10', Nov:'11', Dec:'12' };
+            v = String(v == null ? '' : v).trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+            let m = v.match(/^\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})/); // Sat Dec 12 2026 00:00:00 GMT+0300
+            if (m && MONTHS_EN[m[1]]) return m[3] + '-' + MONTHS_EN[m[1]] + '-' + m[2].padStart(2, '0');
+            m = v.match(/^(\d{4}-\d{2}-\d{2})T/); // ISO
+            if (m) return m[1];
+            m = v.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/); // 12.12.2026
+            if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+            return v;
+        }
+        function normalizeTimeStr(v, fallback) {
+            v = String(v == null ? '' : v).trim();
+            if (/^\d{1,2}:\d{2}$/.test(v)) return v.padStart(5, '0');
+            const m = v.match(/(\d{1,2}):(\d{2})(?::\d{2})?/); // Sat Dec 30 1899 08:30:00 GMT+0156
+            return m ? m[1].padStart(2, '0') + ':' + m[2] : fallback;
+        }
+        function normalizeLeaveDates(l) {
+            return Object.assign({}, l, {
+                startDate: normalizeDateStr(l.startDate),
+                endDate: normalizeDateStr(l.endDate),
+                startTime: normalizeTimeStr(l.startTime, '08:30'),
+                endTime: normalizeTimeStr(l.endTime, '18:00')
+            });
+        }
+
         async function syncWithGoogleSheets(showNotification = true) {
             if (!sheetsWebAppUrl) return;
             updateSyncBadgeUI(true);
@@ -937,7 +982,7 @@ function formatDateCell(val) {
                 const response = await fetch(sheetsWebAppUrl, { method: 'GET', redirect: 'follow' });
                 const result = await response.json();
                 if (result && result.status === 'ok' && Array.isArray(result.leaves)) {
-                    appState.leaves = result.leaves;
+                    appState.leaves = result.leaves.map(normalizeLeaveDates);
                     saveState();
                     renderAll();
                     if (showNotification) {
@@ -1226,7 +1271,7 @@ function formatDateCell(val) {
                     '<div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ios-gray pt-2 border-t border-slate-100 dark:border-neutral-800">' +
                         '<div class="flex items-center gap-1.5">' +
                             '<i class="ph ph-calendar-blank text-sm text-ios-blue"></i>' +
-                            '<span class="font-medium text-slate-700 dark:text-slate-300">' + formatDateRangeTR(leave.startDate, leave.endDate) + ' (' + (leave.startTime || '08:30') + ' - ' + (leave.endTime || '18:00') + ')</span>' +
+                            '<span class="font-medium text-slate-700 dark:text-slate-300">' + formatDateRangeTR(leave.startDate, leave.endDate) + ' (' + normalizeTimeStr(leave.startTime, '08:30') + ' - ' + normalizeTimeStr(leave.endTime, '18:00') + ')</span>' +
                         '</div>' +
                         '<button onclick="openPdfModal(\'' + leave.id + '\')" class="ios-active px-2.5 py-1 rounded-lg bg-ios-blue text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm">' +
                             '<i class="ph-bold ph-file-pdf text-sm"></i>' +
@@ -1912,6 +1957,7 @@ function formatDateCell(val) {
         }
 
         function formatSingleDateTR(dateStr) {
+            dateStr = normalizeDateStr(dateStr);
             if (!dateStr || !dateStr.includes('-')) return dateStr;
             const [y, m, d] = dateStr.split('-');
             const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -1919,6 +1965,8 @@ function formatDateCell(val) {
         }
 
         function formatDateRangeTR(startStr, endStr) {
+            startStr = normalizeDateStr(startStr);
+            endStr = normalizeDateStr(endStr);
             if (startStr === endStr) return formatSingleDateTR(startStr);
             const [y1, m1, d1] = startStr.split('-');
             const [y2, m2, d2] = endStr.split('-');
